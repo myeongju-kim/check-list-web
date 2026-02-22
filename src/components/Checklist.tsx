@@ -1,12 +1,75 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useDayItems } from "@/lib/firebase/hooks";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+
+interface ChecklistItemProps {
+    item: {
+        id: string;
+        text: string;
+        done: boolean;
+    };
+    onToggle: (id: string, done: boolean) => void;
+    onUpdateText: (id: string, text: string) => void;
+    onDelete: (id: string) => void;
+}
+
+function ChecklistItem({ item, onToggle, onUpdateText, onDelete }: ChecklistItemProps) {
+    const [localText, setLocalText] = useState(item.text);
+
+    // Update local text when the item's text changes externally (e.g. from Firebase)
+    useEffect(() => {
+        setLocalText(item.text);
+    }, [item.text]);
+
+    const handleBlur = () => {
+        if (localText !== item.text) {
+            onUpdateText(item.id, localText);
+        }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "Enter") {
+            (e.target as HTMLInputElement).blur();
+        }
+    };
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className={`group flex flex-row items-center gap-3 p-3 rounded-xl transition-all ${item.done ? "opacity-60 hover:opacity-100" : "hover:bg-muted/40"}`}
+        >
+            <Checkbox
+                checked={item.done}
+                onCheckedChange={() => onToggle(item.id, item.done)}
+                className={`w-6 h-6 rounded-md transition-all ${!item.done ? "data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" : ""}`}
+            />
+            <input
+                type="text"
+                value={localText}
+                onChange={(e) => setLocalText(e.target.value)}
+                onBlur={handleBlur}
+                onKeyDown={handleKeyDown}
+                className={`flex-1 bg-transparent border-none outline-none focus:ring-0 text-base ${item.done ? "line-through text-muted-foreground" : ""}`}
+            />
+            <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => onDelete(item.id)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 text-muted-foreground hover:text-destructive"
+            >
+                <Trash2 className="w-4 h-4" />
+            </Button>
+        </motion.div>
+    );
+}
 
 export function Checklist({ dateString }: { dateString: string }) {
     const { items, loading, addItem, toggleItem, updateItemText, deleteItem } = useDayItems(dateString);
@@ -54,33 +117,13 @@ export function Checklist({ dateString }: { dateString: string }) {
                 <div className="space-y-1">
                     <AnimatePresence>
                         {todoItems.map(item => (
-                            <motion.div
+                            <ChecklistItem
                                 key={item.id}
-                                initial={{ opacity: 0, y: -10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className="group flex flex-row items-center gap-3 p-3 rounded-xl hover:bg-muted/40 transition-colors"
-                            >
-                                <Checkbox
-                                    checked={item.done}
-                                    onCheckedChange={() => toggleItem(item.id, item.done)}
-                                    className="w-6 h-6 rounded-md data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground transition-all"
-                                />
-                                <input
-                                    type="text"
-                                    value={item.text}
-                                    onChange={(e) => updateItemText(item.id, e.target.value)}
-                                    className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-base"
-                                />
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => deleteItem(item.id)}
-                                    className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 text-muted-foreground hover:text-destructive"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </Button>
-                            </motion.div>
+                                item={item}
+                                onToggle={toggleItem}
+                                onUpdateText={updateItemText}
+                                onDelete={deleteItem}
+                            />
                         ))}
                     </AnimatePresence>
 
@@ -102,33 +145,13 @@ export function Checklist({ dateString }: { dateString: string }) {
                     <div className="space-y-1">
                         <AnimatePresence>
                             {doneItems.map(item => (
-                                <motion.div
+                                <ChecklistItem
                                     key={item.id}
-                                    initial={{ opacity: 0, y: -10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, scale: 0.95 }}
-                                    className="group flex flex-row items-center gap-3 p-3 rounded-xl opacity-60 hover:opacity-100 hover:bg-muted/40 transition-all"
-                                >
-                                    <Checkbox
-                                        checked={item.done}
-                                        onCheckedChange={() => toggleItem(item.id, item.done)}
-                                        className="w-6 h-6 rounded-md"
-                                    />
-                                    <input
-                                        type="text"
-                                        value={item.text}
-                                        onChange={(e) => updateItemText(item.id, e.target.value)}
-                                        className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-base line-through text-muted-foreground"
-                                    />
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        onClick={() => deleteItem(item.id)}
-                                        className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 text-muted-foreground hover:text-destructive"
-                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                    </Button>
-                                </motion.div>
+                                    item={item}
+                                    onToggle={toggleItem}
+                                    onUpdateText={updateItemText}
+                                    onDelete={deleteItem}
+                                />
                             ))}
                         </AnimatePresence>
                     </div>
