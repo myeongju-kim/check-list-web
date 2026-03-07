@@ -22,6 +22,12 @@ export type ChecklistItem = {
     updatedAt: any;
 };
 
+export type GoalPeriod = 'YEAR' | 'H1' | 'H2';
+
+export type YearlyGoalItem = ChecklistItem & {
+    period: GoalPeriod;
+};
+
 export function useDayItems(dateString: string) {
     const { user } = useAuth();
     const [items, setItems] = useState<ChecklistItem[]>([]);
@@ -100,4 +106,85 @@ export function useDayItems(dateString: string) {
     };
 
     return { items, loading, addItem, toggleItem, updateItemText, deleteItem };
+}
+
+export function useYearlyGoals(year: string) {
+    const { user } = useAuth();
+    const [goals, setGoals] = useState<YearlyGoalItem[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!user || !year) {
+            setGoals([]);
+            setLoading(false);
+            return;
+        }
+
+        const itemsRef = collection(db, "users", user.uid, "yearly_goals", year, "items");
+        const q = query(itemsRef, orderBy("order", "asc"));
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const newItems = snapshot.docs.map(doc => ({
+                id: doc.id,
+                ...doc.data()
+            } as YearlyGoalItem));
+            setGoals(newItems);
+            setLoading(false);
+        }, (error) => {
+            console.error(error);
+            setLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [user, year]);
+
+    const addGoal = async (text: string, period: GoalPeriod) => {
+        if (!user) return;
+
+        const periodGoals = goals.filter(g => g.period === period);
+        const maxOrder = periodGoals.length > 0 ? Math.max(...periodGoals.map(i => i.order)) : 0;
+
+        const yearRef = doc(db, "users", user.uid, "yearly_goals", year);
+        await setDoc(yearRef, {
+            year,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        const newDocRef = doc(collection(yearRef, "items"));
+        await setDoc(newDocRef, {
+            text,
+            done: false,
+            period,
+            order: maxOrder + 1,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        });
+    };
+
+    const toggleGoal = async (goalId: string, currentDone: boolean) => {
+        if (!user) return;
+        const itemRef = doc(db, "users", user.uid, "yearly_goals", year, "items", goalId);
+        await updateDoc(itemRef, {
+            done: !currentDone,
+            updatedAt: serverTimestamp(),
+            doneAt: !currentDone ? serverTimestamp() : null
+        });
+    };
+
+    const updateGoalText = async (goalId: string, newText: string) => {
+        if (!user) return;
+        const itemRef = doc(db, "users", user.uid, "yearly_goals", year, "items", goalId);
+        await updateDoc(itemRef, {
+            text: newText,
+            updatedAt: serverTimestamp()
+        });
+    };
+
+    const deleteGoal = async (goalId: string) => {
+        if (!user) return;
+        const itemRef = doc(db, "users", user.uid, "yearly_goals", year, "items", goalId);
+        await deleteDoc(itemRef);
+    };
+
+    return { goals, loading, addGoal, toggleGoal, updateGoalText, deleteGoal };
 }
