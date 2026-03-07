@@ -188,3 +188,56 @@ export function useYearlyGoals(year: string) {
 
     return { goals, loading, addGoal, toggleGoal, updateGoalText, deleteGoal };
 }
+
+export type GoalsSettings = {
+    showGoals: boolean;
+    goalsPassword?: string;
+};
+
+export function useGoalsSettings() {
+    const { user } = useAuth();
+    const [settings, setSettings] = useState<GoalsSettings>({ showGoals: false });
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (!user) {
+            setLoading(false);
+            return;
+        }
+
+        const configRef = doc(db, "users", user.uid, "settings", "config");
+        const unsubscribe = onSnapshot(configRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                setSettings({
+                    showGoals: !!data.showGoals,
+                    goalsPassword: data.goalsPassword,
+                });
+            } else {
+                setSettings({ showGoals: false });
+            }
+            setLoading(false);
+        }, (error) => {
+            console.error("Error fetching rules:", error);
+            setLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [user]);
+
+    const updateVisibility = async (show: boolean) => {
+        if (!user) return;
+        const configRef = doc(db, "users", user.uid, "settings", "config");
+        await setDoc(configRef, {
+            showGoals: show,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+    };
+
+    const verifyPassword = (password: string): boolean => {
+        if (!settings.goalsPassword) return true; // If no password set, always true
+        return password === settings.goalsPassword;
+    };
+
+    return { settings, loading, updateVisibility, verifyPassword };
+}

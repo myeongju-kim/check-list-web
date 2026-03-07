@@ -1,19 +1,27 @@
 "use client";
 
 import { AuthGuard } from "@/lib/auth/guard";
+import { useGoalsSettings } from "@/lib/firebase/hooks";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Calendar, CheckSquare, Settings, Target } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
+    const { settings } = useGoalsSettings();
 
-    const navItems = [
+    const allNavItems = [
         { name: "Today", path: "/today", icon: CheckSquare },
         { name: "Goals", path: "/goals", icon: Target },
         { name: "History", path: "/history", icon: Calendar },
         { name: "Settings", path: "/settings", icon: Settings },
     ];
+
+    const navItems = allNavItems.filter(item => {
+        if (item.name === "Goals" && !settings.showGoals) return false;
+        return true;
+    });
+
 
     return (
         <AuthGuard>
