@@ -2,9 +2,11 @@
 
 import { format } from "date-fns";
 import { Checklist } from "@/components/Checklist";
+import { useRecurringSeeder } from "@/lib/firebase/hooks";
 
 export default function TodayPage() {
     const todayDateString = format(new Date(), "yyyy-MM-dd");
+    useRecurringSeeder(todayDateString);
 
     return (
         <div className="space-y-8 pb-20">

@@ -5,8 +5,9 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { useGoalsSettings } from "@/lib/firebase/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RecurringTasks } from "@/components/RecurringTasks";
 import { useTheme } from "next-themes";
-import { Moon, Sun, Lock, Unlock } from "lucide-react";
+import { Moon, Sun, Lock, Unlock, Repeat } from "lucide-react";
 
 export default function SettingsPage() {
     const { user, logout } = useAuth();
@@ -44,6 +45,14 @@ export default function SettingsPage() {
                             <p className="font-medium">{user?.email}</p>
                         </div>
                     </div>
+                </section>
+
+                <section className="space-y-3">
+                    <h3 className="text-lg font-semibold flex items-center gap-2">
+                        Recurring Tasks
+                        <Repeat className="w-4 h-4 text-muted-foreground" />
+                    </h3>
+                    <RecurringTasks />
                 </section>
 
                 <section className="space-y-3">
